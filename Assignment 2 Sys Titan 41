@@ -1,0 +1,1316 @@
+//Sys Titan 41 
+package assigmnet_2;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalTime;
+
+//Singleton design pattern
+class MenuItemSingleton {
+    private static volatile MenuItemSingleton instance;
+    private final String orderId;
+    private final double tax_Rate;
+    private final double search_Radius;
+
+    private MenuItemSingleton() {
+        orderId = "IS0902S";
+        tax_Rate = 0.18;
+        search_Radius = 10.0;
+    }
+
+    public static MenuItemSingleton getInstance() {
+        if (instance == null) {
+            synchronized (MenuItemSingleton.class) {
+                if (instance == null) {
+                    instance = new MenuItemSingleton();
+                }
+            }
+        }
+        return instance;
+    }
+
+    public double getTaxRate() {
+        return tax_Rate;
+    }
+
+    public String getOrderId() {
+        return orderId;
+    }
+
+    public double getDeliveryRadiusKm() {
+        return search_Radius;
+    }
+}
+
+//Composite design pattern
+interface MenuComponent {
+    double getPrice();
+    int getItemCount();
+    void print(String indent);
+
+    default MenuComponent unwrap() {
+        return this;
+    }
+}
+
+//LEAF — a single dish
+class MenuItem implements MenuComponent {
+    private String name;
+    private double price;
+    private boolean available; 
+
+    public MenuItem(String name, double price) {
+        this(name, price, true);
+    }
+
+    public MenuItem(String name, double price, boolean available) {
+        this.name = name;
+        this.price = price;
+        this.available = available;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public boolean isAvailable() {
+        return available;
+    }
+
+    public void setAvailable(boolean available) {
+        this.available = available;
+    }
+
+    @Override
+    public double getPrice() {
+        return price;
+    }
+
+    @Override
+    public int getItemCount() {
+        return 1; 
+    }
+
+    @Override
+    public void print(String indent) {
+        System.out.println(indent + name + " - Rs." + price + (available ? "" : " [UNAVAILABLE]"));
+    }
+}
+
+//Composite pattern 
+class Category implements MenuComponent {
+    private String name;
+    private List<MenuComponent> children = new ArrayList<>();
+
+    public Category(String name) {
+        this.name = name;
+    }
+
+    public void add(MenuComponent items) {
+        children.add(items);
+    }
+
+    @Override
+    public double getPrice() {
+        double total = 0;
+        for (MenuComponent child : children) {
+            total += child.getPrice();
+        }
+        return total;
+    }
+
+    @Override
+    public int getItemCount() {
+        int count = 0;
+        for (MenuComponent child : children) {
+            count += child.getItemCount();
+        }
+        return count;
+    }
+
+    @Override
+    public void print(String indent) {
+        System.out.println(indent + name + ":");
+        for (MenuComponent child : children) {
+            child.print(indent + " ");
+        }
+    }
+}
+
+//Decorator design pattern
+abstract class MenuItemDecorator implements MenuComponent {
+    protected MenuComponent wrapped;
+
+    public MenuItemDecorator(MenuComponent wrapped) {
+        this.wrapped = wrapped;
+    }
+
+    @Override
+    public MenuComponent unwrap() {
+        return wrapped.unwrap();
+    }
+}
+
+class ExtraCheese extends MenuItemDecorator {
+    public ExtraCheese(MenuComponent wrapped) {
+        super(wrapped);
+    }
+
+    @Override
+    public double getPrice() {
+        return wrapped.getPrice() + 30;
+    }
+
+    @Override
+    public int getItemCount() {
+        return wrapped.getItemCount();
+    }
+
+    @Override
+    public void print(String indent) {
+        System.out.println(indent + " +Extra Cheese(Rs.30)");
+    }
+}
+
+class ExtraTopping extends MenuItemDecorator {
+    public ExtraTopping(MenuComponent wrapped) {
+        super(wrapped);
+    }
+
+    @Override
+    public double getPrice() {
+        return wrapped.getPrice() + 20;
+    }
+
+    @Override
+    public int getItemCount() {
+        return wrapped.getItemCount();
+    }
+
+    @Override
+    public void print(String indent) {
+        System.out.println(indent + " +Extra Topping(Rs.20)");
+    }
+}
+
+class Packaging extends MenuItemDecorator {
+    public Packaging(MenuComponent wrapped) {
+        super(wrapped);
+    }
+
+    @Override
+    public double getPrice() {
+        return wrapped.getPrice() + 10;
+    }
+
+    @Override
+    public int getItemCount() {
+        return wrapped.getItemCount();
+    }
+
+    @Override
+    public void print(String indent) {
+        System.out.println(indent + " +Packaging(Rs.10)");
+    }
+}
+
+//Builder design pattern
+class MenuComponent1 {
+    private double price;
+    private int itemCount;
+
+    public MenuComponent1(double price, int itemCount) {
+        this.price = price;
+        this.itemCount = itemCount;
+    }
+
+    public double getPrice() {
+        return price;
+    }
+
+    public int getItemCount() {
+        return itemCount;
+    }
+}
+
+interface Builder {
+    Builder price(double price);
+    Builder itemCount(int itemCount);
+    MenuComponent1 build();
+}
+
+class MenuComponentBuilder implements Builder {
+    private double price;
+    private int itemCount;
+
+    @Override
+    public Builder price(double price) {
+        this.price = price;
+        return this;
+    }
+
+    @Override
+    public Builder itemCount(int itemCount) {
+        this.itemCount = itemCount;
+        return this;
+    }
+
+    @Override
+    public MenuComponent1 build() {
+        String orderId = MenuItemSingleton.getInstance().getOrderId();
+        double taxRate = MenuItemSingleton.getInstance().getTaxRate();
+        double finalPrice = price + (price * taxRate);
+
+        System.out.println("  [Builder] Built custom item [" + orderId + "] - Rs." + finalPrice);
+        return new MenuComponent1(finalPrice, itemCount);
+    }
+}
+
+final class DeliveryAddress {
+    private final String zoneKey;
+    private final String addressLine;
+    private final double distanceFromRestaurantKm;
+
+    public DeliveryAddress(String zoneKey, String addressLine, double distanceFromRestaurantKm) {
+        this.zoneKey = zoneKey;
+        this.addressLine = addressLine;
+        this.distanceFromRestaurantKm = distanceFromRestaurantKm;
+    }
+
+    public String getZoneKey() {
+        return zoneKey;
+    }
+
+    public String getAddressLine() {
+        return addressLine;
+    }
+
+    public double getDistanceFromRestaurantKm() {
+        return distanceFromRestaurantKm;
+    }
+}
+
+final class OrderLineItem {
+    private final MenuComponent item;
+    private final int quantity;
+
+    public OrderLineItem(MenuComponent item, int quantity) {
+        this.item = item;
+        this.quantity = quantity;
+    }
+
+    public MenuComponent getItem() {
+        return item;
+    }
+
+    public int getQuantity() {
+        return quantity;
+    }
+
+    public double getLineTotal() {
+        return item.getPrice() * quantity;
+    }
+}
+
+final class OrderHistoryEntry {
+    private final Instant timestamp;
+    private final String event;
+    private final String detail;
+
+    public OrderHistoryEntry(String event, String detail) {
+        this.timestamp = Instant.now();
+        this.event = event;
+        this.detail = detail;
+    }
+
+    @Override
+    public String toString() {
+        return "[" + timestamp + "] " + event + " - " + detail;
+    }
+}
+
+final class Order {
+    private final String orderId;
+    private final List<OrderLineItem> lineItems;
+    private final DeliveryAddress deliveryAddress;
+    private final PaymentMethod paymentMethod;
+    private final DeliveryPartnerMatchingService deliveryPartnerService;
+    private final DeliveryFeeStrategy deliveryFeeStrategy;
+    private final List<OrderObserver> observers = new ArrayList<>();
+    private final List<OrderHistoryEntry> history = new ArrayList<>();
+
+    private OrderState state = PlacedState.INSTANCE;
+    private DeliveryPartner assignedPartner;
+    private double deliveryFee = 0.0;
+    private String cancellationReason;
+
+    public Order(String orderId, List<OrderLineItem> lineItems, DeliveryAddress deliveryAddress,
+                 PaymentMethod paymentMethod, DeliveryPartnerMatchingService deliveryPartnerService,
+                 DeliveryFeeStrategy deliveryFeeStrategy) {
+        this.orderId = orderId;
+        this.lineItems = lineItems;
+        this.deliveryAddress = deliveryAddress;
+        this.paymentMethod = paymentMethod;
+        this.deliveryPartnerService = deliveryPartnerService;
+        this.deliveryFeeStrategy = deliveryFeeStrategy;
+        history.add(new OrderHistoryEntry("ORDER_PLACED", "Order created with " + lineItems.size() + " line item(s)"));
+    }
+
+    public void addObserver(OrderObserver observer) {
+        observers.add(observer);
+    }
+
+    private void notifyObservers(String event, String detail) {
+        for (OrderObserver o : observers) {
+            o.onOrderUpdate(this, event, detail);
+        }
+    }
+
+    void transitionTo(OrderState newState, String event, String detail) {
+        this.state = newState;
+        history.add(new OrderHistoryEntry(event, detail));
+        notifyObservers(event, detail);
+    }
+
+    public void confirm() {
+        state.confirm(this);
+    }
+
+    public void cancel(String reason) {
+        state.cancel(this, reason);
+    }
+
+    public void markPreparing() {
+        state.markPreparing(this);
+    }
+
+    public void markOutForDelivery() {
+        state.markOutForDelivery(this);
+    }
+
+    public void markDelivered() {
+        state.markDelivered(this);
+    }
+
+    // ---- Getters used across patterns ----
+    public String getOrderId() {
+        return orderId;
+    }
+
+    public List<OrderLineItem> getLineItems() {
+        return lineItems;
+    }
+
+    public DeliveryAddress getDeliveryAddress() {
+        return deliveryAddress;
+    }
+
+    public PaymentMethod getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    public DeliveryPartnerMatchingService getDeliveryPartnerService() {
+        return deliveryPartnerService;
+    }
+
+    public DeliveryFeeStrategy getDeliveryFeeStrategy() {
+        return deliveryFeeStrategy;
+    }
+
+    public String getStateName() {
+        return state.getName();
+    }
+
+    public double getSubtotal() {
+        double total = 0;
+        for (OrderLineItem line : lineItems) {
+            total += line.getLineTotal();
+        }
+        return total;
+    }
+
+    public double getAmountToCharge() {
+        double taxRate = MenuItemSingleton.getInstance().getTaxRate();
+        double subtotal = getSubtotal();
+        return subtotal + (subtotal * taxRate) + deliveryFee;
+    }
+
+    public double getGrandTotal() {
+        return getAmountToCharge();
+    }
+
+    public void assignPartner(DeliveryPartner partner) {
+        this.assignedPartner = partner;
+    }
+
+    public DeliveryPartner getAssignedPartner() {
+        return assignedPartner;
+    }
+
+    public void setDeliveryFee(double fee) {
+        this.deliveryFee = fee;
+    }
+
+    public double getDeliveryFee() {
+        return deliveryFee;
+    }
+
+    public void setCancellationReason(String reason) {
+        this.cancellationReason = reason;
+    }
+
+    public String getCancellationReason() {
+        return cancellationReason;
+    }
+
+    public List<OrderHistoryEntry> getHistory() {
+        return history;
+    }
+}
+
+final class OrderProcessingService {
+    private final ValidationHandler chain;
+
+    public OrderProcessingService(ValidationHandler chain) {
+        this.chain = chain;
+    }
+
+    public void process(Order order) {
+        ValidationResult result = chain.handle(order);
+        if (!result.isPassed()) {
+            order.cancel(result.getReason());
+            return;
+        }
+        order.confirm();
+    }
+}
+
+// Chain of Responsibility
+abstract class ValidationHandler {
+
+    private ValidationHandler next;
+
+    public final ValidationHandler setNext(ValidationHandler next) {
+        this.next = next;
+        return next;
+    }
+
+    final ValidationResult handle(Order order) {
+        ValidationResult result = check(order);
+        if (!result.isPassed()) {
+            return result;
+        }
+        return next != null ? next.handle(order) : ValidationResult.pass();
+    }
+
+    protected abstract ValidationResult check(Order order);
+}
+
+final class ValidationResult {
+
+    private static final ValidationResult PASS = new ValidationResult(true, null);
+
+    private final boolean passed;
+    private final String reason;
+
+    private ValidationResult(boolean passed, String reason) {
+        this.passed = passed;
+        this.reason = reason;
+    }
+
+    public static ValidationResult pass() {
+        return PASS;
+    }
+
+    public static ValidationResult fail(String reason) {
+        return new ValidationResult(false, reason);
+    }
+
+    public boolean isPassed() {
+        return passed;
+    }
+
+    public String getReason() {
+        return reason;
+    }
+}
+
+class DeliveryZoneHandler extends ValidationHandler {
+
+    @Override
+    protected ValidationResult check(Order order) {
+        double distance = order.getDeliveryAddress().getDistanceFromRestaurantKm();
+        double radius = MenuItemSingleton.getInstance().getDeliveryRadiusKm();
+        if (distance > radius) {
+            return ValidationResult.fail(
+                    "Delivery address is " + distance + "km away, outside the " + radius + "km delivery radius");
+        }
+        return ValidationResult.pass();
+    }
+}
+
+class FraudCheckHandler extends ValidationHandler {
+
+    private static final double SUSPICIOUS_AMOUNT_THRESHOLD = 5000.0;
+
+    @Override
+    protected ValidationResult check(Order order) {
+        if (order.getSubtotal() > SUSPICIOUS_AMOUNT_THRESHOLD) {
+            return ValidationResult.fail("Order flagged for manual fraud review: amount exceeds threshold");
+        }
+        return ValidationResult.pass();
+    }
+}
+
+class ItemAvailabilityHandler extends ValidationHandler {
+
+    @Override
+    protected ValidationResult check(Order order) {
+        for (OrderLineItem line : order.getLineItems()) {
+            MenuComponent base = line.getItem().unwrap();
+            if (base instanceof MenuItem menuItem && !menuItem.isAvailable()) {
+                return ValidationResult.fail("Item not available: " + menuItem.getName());
+            }
+        }
+        return ValidationResult.pass();
+    }
+}
+
+class PaymentPreCheckHandler extends ValidationHandler {
+
+    @Override
+    protected ValidationResult check(Order order) {
+        if (order.getPaymentMethod() == null) {
+            return ValidationResult.fail("No payment method selected");
+        }
+        if (order.getAmountToCharge() <= 0) {
+            return ValidationResult.fail("Order amount must be greater than zero");
+        }
+        return ValidationResult.pass();
+    }
+}
+
+final class ValidationChain {
+
+    private ValidationChain() {
+    }
+
+    public static ValidationHandler buildDefaultChain() {
+        return of(
+                new ItemAvailabilityHandler(),
+                new DeliveryZoneHandler(),
+                new PaymentPreCheckHandler(),
+                new FraudCheckHandler()
+        );
+    }
+
+    public static ValidationHandler of(ValidationHandler... handlers) {
+        if (handlers.length == 0) {
+            throw new IllegalArgumentException("At least one handler is required");
+        }
+        for (int i = 0; i < handlers.length - 1; i++) {
+            handlers[i].setNext(handlers[i + 1]);
+        }
+        return handlers[0];
+    }
+}
+
+//State pattern
+abstract class OrderState {
+
+    public abstract String getName();
+
+    public void confirm(Order order) {
+        throw illegalAction(order, "confirm");
+    }
+
+    public void cancel(Order order, String reason) {
+        throw illegalAction(order, "cancel");
+    }
+
+    public void markPreparing(Order order) {
+        throw illegalAction(order, "markPreparing");
+    }
+
+    public void markOutForDelivery(Order order) {
+        throw illegalAction(order, "markOutForDelivery");
+    }
+
+    public void markDelivered(Order order) {
+        throw illegalAction(order, "markDelivered");
+    }
+
+    protected IllegalOrderStateException illegalAction(Order order, String action) {
+        return new IllegalOrderStateException(
+                "Cannot perform '" + action + "' on order " + order.getOrderId() +
+                        " while it is in state " + getName());
+    }
+}
+
+final class PlacedState extends OrderState {
+
+    public static final PlacedState INSTANCE = new PlacedState();
+
+    private PlacedState() {
+    }
+
+    @Override
+    public String getName() {
+        return "PLACED";
+    }
+
+    @Override
+    public void confirm(Order order) {
+        PaymentProcessor processor = PaymentProcessorFactory.createProcessor(order.getPaymentMethod());
+        PaymentResult result = processor.charge(order.getAmountToCharge(), order.getOrderId());
+
+        if (result.isSuccess()) {
+            order.transitionTo(ConfirmedState.INSTANCE, "ORDER_CONFIRMED",
+                    "Payment of Rs. " + order.getAmountToCharge() + " succeeded via " +
+                            order.getPaymentMethod() + " (txn " + result.getTransactionId() + ")");
+        } else {
+            order.setCancellationReason(result.getMessage());
+            order.transitionTo(new CancelledState(result.getMessage()), "ORDER_CANCELLED",
+                    "Payment failed: " + result.getMessage());
+        }
+    }
+
+    @Override
+    public void cancel(Order order, String reason) {
+        order.setCancellationReason(reason);
+        order.transitionTo(new CancelledState(reason), "ORDER_CANCELLED", "Validation failed: " + reason);
+    }
+}
+
+class IllegalOrderStateException extends RuntimeException {
+
+    public IllegalOrderStateException(String message) {
+        super(message);
+    }
+}
+
+final class ConfirmedState extends OrderState {
+
+    public static final ConfirmedState INSTANCE = new ConfirmedState();
+
+    private ConfirmedState() {
+    }
+
+    @Override
+    public String getName() {
+        return "CONFIRMED";
+    }
+
+    @Override
+    public void markPreparing(Order order) {
+        order.transitionTo(PreparingState.INSTANCE, "ORDER_PREPARING", "Restaurant started preparing the order");
+    }
+
+    @Override
+    public void cancel(Order order, String reason) {
+        order.setCancellationReason(reason);
+        order.transitionTo(new CancelledState(reason), "ORDER_CANCELLED",
+                "Order cancelled after confirmation: " + reason);
+    }
+}
+
+final class PreparingState extends OrderState {
+
+    public static final PreparingState INSTANCE = new PreparingState();
+
+    private PreparingState() {
+    }
+
+    @Override
+    public String getName() {
+        return "PREPARING";
+    }
+
+    @Override
+    public void markOutForDelivery(Order order) {
+        DeliveryPartner partner = order.getDeliveryPartnerService().findNearbyPartner(order.getDeliveryAddress());
+        order.assignPartner(partner);
+
+        double fee = order.getDeliveryFeeStrategy().calculateFee(order, partner);
+        order.setDeliveryFee(fee);
+
+        order.transitionTo(OutForDeliveryState.INSTANCE, "OUT_FOR_DELIVERY",
+                "Assigned delivery partner " + partner.getName() + "; delivery fee Rs. " + fee);
+    }
+}
+
+final class OutForDeliveryState extends OrderState {
+
+    public static final OutForDeliveryState INSTANCE = new OutForDeliveryState();
+
+    private OutForDeliveryState() {
+    }
+
+    @Override
+    public String getName() {
+        return "OUT_FOR_DELIVERY";
+    }
+
+    @Override
+    public void markDelivered(Order order) {
+        order.transitionTo(DeliveredState.INSTANCE, "ORDER_DELIVERED",
+                "Order delivered. Grand total Rs. " + order.getGrandTotal());
+    }
+}
+
+final class DeliveredState extends OrderState {
+
+    public static final DeliveredState INSTANCE = new DeliveredState();
+
+    private DeliveredState() {
+    }
+
+    @Override
+    public String getName() {
+        return "DELIVERED";
+    }
+}
+
+final class CancelledState extends OrderState {
+
+    private final String reason;
+
+    public CancelledState(String reason) {
+        this.reason = reason;
+    }
+
+    public String getReason() {
+        return reason;
+    }
+
+    @Override
+    public String getName() {
+        return "CANCELLED";
+    }
+}
+
+//Observer pattern
+interface OrderObserver {
+    void onOrderUpdate(Order order, String event, String detail);
+}
+
+class RestaurantDashboardNotifier implements OrderObserver {
+    @Override
+    public void onOrderUpdate(Order order, String event, String detail) {
+        System.out.println("  [Restaurant Dashboard]   Order " + order.getOrderId() + " -> " + order.getStateName() + " | " + detail);
+    }
+}
+
+class CustomerAppNotifier implements OrderObserver {
+    @Override
+    public void onOrderUpdate(Order order, String event, String detail) {
+        System.out.println("  [Customer App]           Order " + order.getOrderId() + " -> " + order.getStateName() + " | " + detail);
+    }
+}
+
+class DeliveryPartnerAppNotifier implements OrderObserver {
+    @Override
+    public void onOrderUpdate(Order order, String event, String detail) {
+        System.out.println("  [Delivery Partner App]   Order " + order.getOrderId() + " -> " + order.getStateName() + " | " + detail);
+    }
+}
+
+//Factory Method
+abstract class PaymentProcessorCreator {
+    abstract PaymentProcessor createProcessor();
+}
+
+final class PaymentResult {
+
+    private final boolean success;
+    private final String transactionId;
+    private final String message;
+
+    private PaymentResult(boolean success, String transactionId, String message) {
+        this.success = success;
+        this.transactionId = transactionId;
+        this.message = message;
+    }
+
+    public static PaymentResult success(String transactionId) {
+        return new PaymentResult(true, transactionId, "OK");
+    }
+
+    public static PaymentResult failure(String message) {
+        return new PaymentResult(false, null, message);
+    }
+
+    public boolean isSuccess() {
+        return success;
+    }
+
+    public String getTransactionId() {
+        return transactionId;
+    }
+
+    public String getMessage() {
+        return message;
+    }
+}
+
+interface PaymentProcessor {
+    PaymentResult charge(double amount, String orderId);
+}
+
+final class PaymentMethod {
+
+    public static final PaymentMethod CREDIT_CARD = new PaymentMethod("CREDIT_CARD");
+    public static final PaymentMethod UPI = new PaymentMethod("UPI");
+    public static final PaymentMethod WALLET = new PaymentMethod("WALLET");
+    public static final PaymentMethod CASH_ON_DELIVERY = new PaymentMethod("CASH_ON_DELIVERY");
+
+    private final String code;
+
+    public PaymentMethod(String code) {
+        this.code = code;
+    }
+
+    public String getCode() {
+        return code;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof PaymentMethod)) return false;
+        return code.equals(((PaymentMethod) o).code);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(code);
+    }
+
+    @Override
+    public String toString() {
+        return code;
+    }
+}
+
+class CashOnDeliveryProcessor implements PaymentProcessor {
+    @Override
+    public PaymentResult charge(double amount, String orderId) {
+        System.out.println("  [Payment] Order " + orderId + " marked Cash-on-Delivery for Rs. " + amount);
+        return PaymentResult.success("COD-" + orderId);
+    }
+}
+
+class CashOnDeliveryProcessorCreator extends PaymentProcessorCreator {
+    @Override
+    public PaymentProcessor createProcessor() {
+        return new CashOnDeliveryProcessor();
+    }
+}
+
+class CreditCardProcessor implements PaymentProcessor {
+    @Override
+    public PaymentResult charge(double amount, String orderId) {
+        System.out.println("  [Payment] Charging Rs. " + amount + " to credit card for order " + orderId);
+        return PaymentResult.success("CC-" + UUID.randomUUID());
+    }
+}
+
+class CreditCardProcessorCreator extends PaymentProcessorCreator {
+    @Override
+    public PaymentProcessor createProcessor() {
+        return new CreditCardProcessor();
+    }
+}
+
+class UpiProcessor implements PaymentProcessor {
+    @Override
+    public PaymentResult charge(double amount, String orderId) {
+        System.out.println("  [Payment] Charging Rs. " + amount + " via UPI for order " + orderId);
+        return PaymentResult.success("UPI-" + UUID.randomUUID());
+    }
+}
+
+class UpiProcessorCreator extends PaymentProcessorCreator {
+    @Override
+    public PaymentProcessor createProcessor() {
+        return new UpiProcessor();
+    }
+}
+
+class WalletProcessor implements PaymentProcessor {
+    @Override
+    public PaymentResult charge(double amount, String orderId) {
+        System.out.println("  [Payment] Charging Rs. " + amount + " from wallet for order " + orderId);
+        return PaymentResult.success("WAL-" + UUID.randomUUID());
+    }
+}
+
+class WalletProcessorCreator extends PaymentProcessorCreator {
+    @Override
+    public PaymentProcessor createProcessor() {
+        return new WalletProcessor();
+    }
+}
+
+class UnsupportedPaymentMethodException extends RuntimeException {
+    public UnsupportedPaymentMethodException(String message) {
+        super(message);
+    }
+}
+
+final class PaymentProcessorFactory {
+
+    private static final Map<String, PaymentProcessorCreator> REGISTRY = new HashMap<>();
+
+    static {
+        registerProcessor(PaymentMethod.CREDIT_CARD, new CreditCardProcessorCreator());
+        registerProcessor(PaymentMethod.UPI, new UpiProcessorCreator());
+        registerProcessor(PaymentMethod.WALLET, new WalletProcessorCreator());
+        registerProcessor(PaymentMethod.CASH_ON_DELIVERY, new CashOnDeliveryProcessorCreator());
+    }
+
+    private PaymentProcessorFactory() {
+    }
+
+    public static void registerProcessor(PaymentMethod method, PaymentProcessorCreator creator) {
+        REGISTRY.put(method.getCode(), creator);
+    }
+
+    public static PaymentProcessor createProcessor(PaymentMethod method) {
+        PaymentProcessorCreator creator = REGISTRY.get(method.getCode());
+        if (creator == null) {
+            throw new UnsupportedPaymentMethodException("No processor registered for payment method: " + method.getCode());
+        }
+        return creator.createProcessor();
+    }
+}
+
+//Proxy pattern
+enum Role {
+    CUSTOMER,
+    RESTAURANT,
+    DELIVERY_PARTNER,
+    OPS_ADMIN
+}
+
+interface DeliveryPartnerMatchingService {
+    DeliveryPartner findNearbyPartner(DeliveryAddress address);
+    DeliveryPartner reassignPartner(Order order, String newPartnerId, CallerContext caller);
+}
+
+final class DeliveryPartner {
+
+    private final String id;
+    private final String name;
+    private final double currentDistanceKm;
+
+    public DeliveryPartner(String id, String name, double currentDistanceKm) {
+        this.id = id;
+        this.name = name;
+        this.currentDistanceKm = currentDistanceKm;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public double getCurrentDistanceKm() {
+        return currentDistanceKm;
+    }
+}
+
+final class CallerContext {
+
+    private final String userId;
+    private final Role role;
+
+    public CallerContext(String userId, Role role) {
+        this.userId = userId;
+        this.role = role;
+    }
+
+    public String getUserId() {
+        return userId;
+    }
+
+    public Role getRole() {
+        return role;
+    }
+}
+
+class DeliveryPartnerServiceProxy implements DeliveryPartnerMatchingService {
+
+    private final DeliveryPartnerMatchingService realService;
+    private final Duration cacheWindow;
+    private final Map<String, CacheEntry> cache = new HashMap<>();
+
+    public DeliveryPartnerServiceProxy(DeliveryPartnerMatchingService realService) {
+        this(realService, Duration.ofMinutes(5));
+    }
+
+    public DeliveryPartnerServiceProxy(DeliveryPartnerMatchingService realService, Duration cacheWindow) {
+        this.realService = realService;
+        this.cacheWindow = cacheWindow;
+    }
+
+    @Override
+    public DeliveryPartner findNearbyPartner(DeliveryAddress address) {
+        String key = address.getZoneKey();
+        CacheEntry cached = cache.get(key);
+        if (cached != null && !cached.isExpired(cacheWindow)) {
+            System.out.println("  [DeliveryPartnerProxy] Cache HIT for zone " + key + " -- real service not called");
+            return cached.partner;
+        }
+        System.out.println("  [DeliveryPartnerProxy] Cache MISS for zone " + key + " -- calling real matching service");
+        DeliveryPartner partner = realService.findNearbyPartner(address);
+        cache.put(key, new CacheEntry(partner, Instant.now()));
+        return partner;
+    }
+
+    @Override
+    public DeliveryPartner reassignPartner(Order order, String newPartnerId, CallerContext caller) {
+        if (caller.getRole() != Role.OPS_ADMIN) {
+            throw new AccessDeniedException(
+                    "Only ops-admin users may force a delivery-partner reassignment. Caller role: " + caller.getRole());
+        }
+        DeliveryPartner partner = realService.reassignPartner(order, newPartnerId, caller);
+        cache.put(order.getDeliveryAddress().getZoneKey(), new CacheEntry(partner, Instant.now()));
+        return partner;
+    }
+
+    private static final class CacheEntry {
+        final DeliveryPartner partner;
+        final Instant cachedAt;
+
+        CacheEntry(DeliveryPartner partner, Instant cachedAt) {
+            this.partner = partner;
+            this.cachedAt = cachedAt;
+        }
+
+        boolean isExpired(Duration window) {
+            return Duration.between(cachedAt, Instant.now()).compareTo(window) > 0;
+        }
+    }
+}
+
+class RealDeliveryPartnerMatchingService implements DeliveryPartnerMatchingService {
+
+    private int lookupCount = 0;
+
+    @Override
+    public synchronized DeliveryPartner findNearbyPartner(DeliveryAddress address) {
+        lookupCount++;
+        simulateSlowLookup();
+        String partnerId = "DP-" + Math.abs(address.getZoneKey().hashCode() % 1000);
+        return new DeliveryPartner(partnerId, "Partner-" + partnerId, address.getDistanceFromRestaurantKm());
+    }
+
+    @Override
+    public DeliveryPartner reassignPartner(Order order, String newPartnerId, CallerContext caller) {
+        simulateSlowLookup();
+        return new DeliveryPartner(newPartnerId, "Partner-" + newPartnerId,
+                order.getDeliveryAddress().getDistanceFromRestaurantKm());
+    }
+
+    public synchronized int getLookupCount() {
+        return lookupCount;
+    }
+
+    private void simulateSlowLookup() {
+        try {
+            Thread.sleep(50);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+}
+
+//Strategy pattern
+interface DeliveryFeeStrategy {
+    double calculateFee(Order order, DeliveryPartner partner);
+}
+
+class DistanceBasedFeeStrategy implements DeliveryFeeStrategy {
+
+    private final double baseFee;
+    private final double perKmRate;
+
+    public DistanceBasedFeeStrategy() {
+        this(15.0, 5.0);
+    }
+
+    public DistanceBasedFeeStrategy(double baseFee, double perKmRate) {
+        this.baseFee = baseFee;
+        this.perKmRate = perKmRate;
+    }
+
+    @Override
+    public double calculateFee(Order order, DeliveryPartner partner) {
+        return baseFee + perKmRate * partner.getCurrentDistanceKm();
+    }
+}
+
+class FlatFeeStrategy implements DeliveryFeeStrategy {
+
+    private final double flatFee;
+
+    public FlatFeeStrategy() {
+        this(30.0);
+    }
+
+    public FlatFeeStrategy(double flatFee) {
+        this.flatFee = flatFee;
+    }
+
+    @Override
+    public double calculateFee(Order order, DeliveryPartner partner) {
+        return flatFee;
+    }
+}
+
+class PeakHourSurgeStrategy implements DeliveryFeeStrategy {
+
+    private final DeliveryFeeStrategy base;
+    private final double surgeMultiplier;
+    private final LocalTime peakStart;
+    private final LocalTime peakEnd;
+
+    public PeakHourSurgeStrategy(DeliveryFeeStrategy base, double surgeMultiplier, LocalTime peakStart, LocalTime peakEnd) {
+        this.base = base;
+        this.surgeMultiplier = surgeMultiplier;
+        this.peakStart = peakStart;
+        this.peakEnd = peakEnd;
+    }
+
+    @Override
+    public double calculateFee(Order order, DeliveryPartner partner) {
+        double fee = base.calculateFee(order, partner);
+        LocalTime now = LocalTime.now();
+        boolean isPeak = !now.isBefore(peakStart) && !now.isAfter(peakEnd);
+        return isPeak ? fee * surgeMultiplier : fee;
+    }
+}
+
+class AccessDeniedException extends RuntimeException {
+    public AccessDeniedException(String message) {
+        super(message);
+    }
+}
+
+//Main
+public class Quick_Bite_assignment2 {
+    public static void main(String[] args) {
+        //Singleton
+        MenuItemSingleton config = MenuItemSingleton.getInstance();
+        System.out.println("Order ID: " + config.getOrderId());
+        System.out.println("Tax Rate: " + (config.getTaxRate() * 100) + "%");
+        System.out.println();
+
+        //Composite
+        Category starters = new Category("Starters");
+        starters.add(new MenuItem("Paneer Tikka", 120));
+        starters.add(new MenuItem("Honey Chilli Potato", 200));
+        starters.add(new MenuItem("Cheese Balls", 100));
+
+        Category maincourse = new Category("Main Course");
+        maincourse.add(new MenuItem("Paneer Butter Masala", 230));
+        maincourse.add(new MenuItem("Jeera Aloo", 150));
+        maincourse.add(new MenuItem("Kofta", 250));
+
+        Category veg = new Category("Veg Menu");
+        veg.add(starters);
+        veg.add(maincourse);
+
+        Category nonstarters = new Category("Starters");
+        nonstarters.add(new MenuItem("Chicken Tikka", 120));
+        nonstarters.add(new MenuItem("Chilli Chicken", 200));
+        nonstarters.add(new MenuItem("Chicken Popcorn", 120, false)); // FIX: demo item flagged unavailable
+
+        Category nonmaincourse = new Category("Main Course");
+        nonmaincourse.add(new MenuItem("Butter Chicken", 270));
+        nonmaincourse.add(new MenuItem("Creamy Shrimp", 250));
+        nonmaincourse.add(new MenuItem("Laal Maans", 350));
+
+        
+        Category nonveg = new Category("Non-Veg Menu");
+        nonveg.add(nonstarters);
+        nonveg.add(nonmaincourse);
+
+        Category fullmenu = new Category("Full Menu");
+        fullmenu.add(veg);
+        fullmenu.add(nonveg);
+
+        fullmenu.print("");
+        System.out.println("Total items: " + fullmenu.getItemCount());
+        System.out.println("Total price: Rs." + fullmenu.getPrice());
+        System.out.println();
+
+        //Builder
+        MenuComponent1 customItem = new MenuComponentBuilder()
+                .price(220)
+                .itemCount(1)
+                .build();
+        System.out.println("Custom builder item price (with tax): Rs." + customItem.getPrice());
+        System.out.println();
+
+        //Decorator
+        MenuComponent packedOrder = new Packaging(nonveg);
+        packedOrder.print("");
+        System.out.println("Total with packaging: Rs." + packedOrder.getPrice());
+        System.out.println();
+
+        MenuComponent decoratedItem = new Packaging(new ExtraCheese(new MenuItem("Margherita Pizza", 300)));
+        decoratedItem.print("");
+        System.out.println("Total with decorations: Rs." + decoratedItem.getPrice());
+        System.out.println();
+
+        //Proxy (wraps the real matching service used inside the State pattern)
+        DeliveryPartnerMatchingService proxy = new DeliveryPartnerServiceProxy(new RealDeliveryPartnerMatchingService());
+
+        //Strategy (fee calc used when the order goes OUT_FOR_DELIVERY)
+        DeliveryFeeStrategy feeStrategy = new PeakHourSurgeStrategy(
+                new DistanceBasedFeeStrategy(15.0, 5.0), 1.5, LocalTime.of(19, 0), LocalTime.of(22, 0));
+
+        //Build an order out of the composite menu above
+        DeliveryAddress address = new DeliveryAddress("NCR-INDIRAPURAM", "Shipra Suncity, Indirapuram", 6.5);
+        List<OrderLineItem> lineItems = new ArrayList<>();
+        lineItems.add(new OrderLineItem(new MenuItem("Paneer Tikka", 120), 2));
+        lineItems.add(new OrderLineItem(decoratedItem, 1));
+
+        Order order = new Order("ORD-" + UUID.randomUUID().toString().substring(0, 8),
+                lineItems, address, PaymentMethod.UPI, proxy, feeStrategy);
+
+        //Observer: wire up all three listeners before anything happens
+        order.addObserver(new RestaurantDashboardNotifier());
+        order.addObserver(new CustomerAppNotifier());
+        order.addObserver(new DeliveryPartnerAppNotifier());
+
+        System.out.println("Running validation chain + confirmation:");
+        ValidationHandler chain = ValidationChain.buildDefaultChain();
+        new OrderProcessingService(chain).process(order);
+
+        if (!"CONFIRMED".equals(order.getStateName())) {
+            System.out.println("\nOrder was cancelled: " + order.getCancellationReason());
+            return;
+        }
+
+        System.out.println("\nRestaurant preparing and dispatching order:");
+        order.markPreparing();
+        order.markOutForDelivery();
+        order.markDelivered();
+
+        System.out.println("\nFull order history:");
+        for (OrderHistoryEntry entry : order.getHistory()) {
+            System.out.println("  " + entry);
+        }
+    }
